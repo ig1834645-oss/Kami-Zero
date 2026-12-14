@@ -1,0 +1,57 @@
+name: KAMI-ZERO Android Build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'KAMI-ZERO-0.2.zip'
+      - '.github/workflows/build.yml'
+
+permissions:
+  contents: read
+
+env:
+  ANDROID_COMPILE_SDK: '35'
+  ANDROID_BUILD_TOOLS: '35.0.0'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-${ANDROID_COMPILE_SDK}" "build-tools;${ANDROID_BUILD_TOOLS}"
+
+      - name: Unpack KAMI-ZERO project ZIP
+        run: |
+          mkdir -p unpacked
+          unzip -q KAMI-ZERO-0.2.zip -d unpacked
+          test -f unpacked/KAMI-ZERO/settings.gradle
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        working-directory: unpacked/KAMI-ZERO
+        run: gradle --no-daemon assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KAMI-ZERO-debug-apk
+          path: unpacked/KAMI-ZERO/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
